@@ -1,0 +1,88 @@
+<!-- Weather Section -->
+<h1>Weather Information (Mumbai)</h1>
+<p class="small" style="text-align:center;">Live data from Local API (Temperature, Humidity, Rain chance)</p>
+
+<div style="text-align:center;margin:20px;">
+    <button id="loadBtn">Load Weather</button>
+    <select id="hoursSelect">
+        <option value="12">Next 12 hours</option>
+        <option value="24" selected>Next 24 hours</option>
+        <option value="48">Next 48 hours</option>
+    </select>
+    <span id="status" class="small"></span>
+</div>
+
+<div id="result"></div>
+
+<script>
+const API_URL = "http://127.0.0.1:8000/weather";  // <-- Local API
+const loadBtn = document.getElementById('loadBtn');
+const resultDiv = document.getElementById('result');
+const statusSpan = document.getElementById('status');
+const hoursSelect = document.getElementById('hoursSelect');
+
+function toIST(isoString) {
+    try {
+        const d = new Date(isoString);
+        return d.toLocaleString('en-IN', {
+            timeZone: 'Asia/Kolkata',
+            year: 'numeric',
+            month: 'short',
+            day: '2-digit',
+            hour: '2-digit',
+            minute: '2-digit',
+            hour12: false
+        });
+    } catch (e) {
+        return isoString;
+    }
+}
+
+function renderTable(times, temps, hums, precs, showHours) {
+    let rows = `<table>
+        <thead>
+            <tr>
+                <th>Local Date & Time (IST)</th>
+                <th>Temperature (°C)</th>
+                <th>Humidity (%)</th>
+                <th>Rain Prob. (%)</th>
+            </tr>
+        </thead>
+        <tbody>`;
+    const n = Math.min(showHours, times.length);
+    for (let i = 0; i < n; i++) {
+        rows += `<tr>
+            <td>${toIST(times[i])}</td>
+            <td>${temps[i]}</td>
+            <td>${hums[i]}</td>
+            <td>${precs[i]}</td>
+        </tr>`;
+    }
+    rows += `</tbody></table>`;
+    resultDiv.innerHTML = rows;
+}
+
+async function loadWeather() {
+    loadBtn.disabled = true;
+    statusSpan.textContent = "Loading...";
+    try {
+        const resp = await fetch(API_URL);
+        if (!resp.ok) throw new Error("HTTP " + resp.status);
+        const data = await resp.json();
+        const times = data.time;
+        const temps = data.temperature_2m;
+        const hums = data.relative_humidity_2m;
+        const precs = data.precipitation_probability;
+        const showHours = parseInt(hoursSelect.value, 10);
+        renderTable(times, temps, hums, precs, showHours);
+        statusSpan.textContent = "Loaded successfully!";
+    } catch (err) {
+        resultDiv.innerHTML = `<p style='color:red;'>Error: ${err.message}</p>`;
+        statusSpan.textContent = "Failed to load.";
+    } finally {
+        loadBtn.disabled = false;
+    }
+}
+
+loadBtn.addEventListener('click', loadWeather);
+</script>
